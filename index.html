@@ -64,6 +64,7 @@
             <div class="key-group" id="intro-brown-keys" aria-label="Flechas del teclado">
               <kbd aria-hidden="true">←</kbd><kbd aria-hidden="true">↑</kbd><kbd aria-hidden="true">↓</kbd><kbd aria-hidden="true">→</kbd>
             </div>
+            <span class="touch-badge" id="intro-brown-touch" hidden>Cruceta · Deslizar</span>
           </article>
           <article class="player-card white">
             <div class="player-avatar hamster-white">
@@ -119,20 +120,40 @@
         <span id="portal-counter"></span>
         <span id="portal-refresh" role="status"></span>
       </p>
-      <div class="board">
-        <svg id="maze-board" viewBox="0 0 850 450" tabindex="-1" role="img"
-             aria-label="Tablero del laberinto" aria-describedby="arena-hint portal-counter">
-          <defs>
-            <linearGradient id="maze-paper" x2="0" y2="1">
-              <stop stop-color="#f8efdc"/>
-              <stop offset="1" stop-color="#f0e2c6"/>
-            </linearGradient>
-            <pattern id="maze-grain" width="17" height="15" patternUnits="userSpaceOnUse">
-              <circle cx="3" cy="3" r=".45" fill="#9c784a" opacity=".23"/>
-              <path d="M12 9h1.7" stroke="#ad8b58" stroke-width=".55" stroke-linecap="round" opacity=".24"/>
-            </pattern>
-          </defs>
-        </svg>
+      <div class="playfield">
+        <div class="board">
+          <svg id="maze-board" viewBox="0 0 850 450" tabindex="-1" role="img"
+               aria-label="Tablero del laberinto" aria-describedby="arena-hint portal-counter">
+            <defs>
+              <linearGradient id="maze-paper" x2="0" y2="1">
+                <stop stop-color="#f8efdc"/>
+                <stop offset="1" stop-color="#f0e2c6"/>
+              </linearGradient>
+              <pattern id="maze-grain" width="17" height="15" patternUnits="userSpaceOnUse">
+                <circle cx="3" cy="3" r=".45" fill="#9c784a" opacity=".23"/>
+                <path d="M12 9h1.7" stroke="#ad8b58" stroke-width=".55" stroke-linecap="round" opacity=".24"/>
+              </pattern>
+            </defs>
+          </svg>
+        </div>
+        <div id="touch-controls" class="touch-controls" role="group" aria-label="Controles táctiles del hámster marrón" hidden>
+          <div class="dpad">
+            <button type="button" class="dpad-button dpad-up" data-move="TOP" aria-label="Mover arriba">
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 6.5 5.5 14.5h13Z"/></svg>
+            </button>
+            <button type="button" class="dpad-button dpad-left" data-move="LEFT" aria-label="Mover a la izquierda">
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.5 12 14.5 5.5v13Z"/></svg>
+            </button>
+            <span class="dpad-center" aria-hidden="true"></span>
+            <button type="button" class="dpad-button dpad-right" data-move="RIGHT" aria-label="Mover a la derecha">
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.5 12 9.5 5.5v13Z"/></svg>
+            </button>
+            <button type="button" class="dpad-button dpad-down" data-move="BOTTOM" aria-label="Mover abajo">
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 17.5 5.5 9.5h13Z"/></svg>
+            </button>
+          </div>
+          <p class="touch-hint">Mantén pulsado o desliza sobre el laberinto</p>
+        </div>
       </div>
       <p class="arena-hint" id="arena-hint">Las ruedas dan pases para atravesar paredes interiores. Entra por un portal numerado y sal por su pareja sin gastar pases.</p>
       <p class="visually-hidden" id="power-status" role="status"></p>

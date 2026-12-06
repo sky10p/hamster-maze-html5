@@ -2,6 +2,7 @@ import spriteArt from "./images/maze-sprites.svg?raw";
 import { Game } from "./game/Game";
 import { registerKeyLoggers } from "./game/keyLoggers";
 import { isAiControlled, type GameMode } from "./game/models";
+import { MOBILE_TOUCH_QUERY, registerTouchControls } from "./game/touchControls";
 import { MazeView } from "./game/view/MazeView";
 
 const intro = document.querySelector<HTMLElement>("#intro")!;
@@ -27,10 +28,13 @@ const restartMode = document.querySelector<HTMLFieldSetElement>("#restart-mode")
 const modeDescription = document.querySelector<HTMLElement>("#mode-description")!;
 const introBrownRole = document.querySelector<HTMLElement>("#intro-brown-role")!;
 const introBrownKeys = document.querySelector<HTMLElement>("#intro-brown-keys")!;
+const introBrownTouch = document.querySelector<HTMLElement>("#intro-brown-touch")!;
 const arenaBrownRole = document.querySelector<HTMLElement>("#arena-brown-role")!;
 const introWhiteRole = document.querySelector<HTMLElement>("#intro-white-role")!;
 const introWhiteKeys = document.querySelector<HTMLElement>("#intro-white-keys")!;
 const arenaWhiteRole = document.querySelector<HTMLElement>("#arena-white-role")!;
+const enterHint = document.querySelector<HTMLElement>(".enter-hint")!;
+const touchControls = document.querySelector<HTMLElement>("#touch-controls")!;
 const spriteLibrary = document.querySelector<SVGSVGElement>("#maze-sprite-library")!;
 const spriteDefinitions = new DOMParser().parseFromString(spriteArt, "image/svg+xml").querySelector("defs")!;
 spriteLibrary.append(spriteDefinitions);
@@ -81,16 +85,35 @@ const game = new Game((event) => {
   }
 });
 registerKeyLoggers(game, matchDialog);
+registerTouchControls(game, matchDialog, touchControls, board);
+
+const mobileQuery = window.matchMedia(MOBILE_TOUCH_QUERY);
+let isMobile = mobileQuery.matches;
+
+function allowedMode(mode: GameMode): GameMode {
+  return isMobile && mode === "two-player" ? "solo" : mode;
+}
 
 function selectedMode(picker: HTMLFieldSetElement): GameMode {
   const mode = picker.querySelector<HTMLInputElement>("input:checked")?.value;
-  return mode === "solo" || mode === "ai-vs-ai" ? mode : "two-player";
+  return allowedMode(mode === "solo" || mode === "ai-vs-ai" ? mode : "two-player");
 }
 
 function selectMode(picker: HTMLFieldSetElement, mode: GameMode): HTMLInputElement {
-  const option = picker.querySelector<HTMLInputElement>(`input[value="${mode}"]`)!;
+  const option = picker.querySelector<HTMLInputElement>(`input[value="${allowedMode(mode)}"]`)!;
   option.checked = true;
   return option;
+}
+
+function syncPickerAvailability(picker: HTMLFieldSetElement) {
+  const twoPlayerInput = picker.querySelector<HTMLInputElement>('input[value="two-player"]');
+  if (!twoPlayerInput) return;
+
+  twoPlayerInput.disabled = isMobile;
+  const option = twoPlayerInput.closest<HTMLElement>(".mode-option");
+  const note = option?.querySelector<HTMLElement>("small");
+  if (note) note.textContent = isMobile ? "No compatible con móvil" : "Mismo teclado";
+  if (isMobile && twoPlayerInput.checked) selectMode(picker, "solo");
 }
 
 function updateModeLabels(mode: GameMode) {
@@ -99,16 +122,29 @@ function updateModeLabels(mode: GameMode) {
   const whiteAiRole = mode === "solo" ? "Rival IA" : "IA";
   modeDescription.textContent = modeDescriptions[mode];
   startLabel.textContent = mode === "ai-vs-ai" ? "Ver partida" : "Jugar";
+  enterHint.hidden = isMobile;
   introBrownRole.textContent = brownIsAi ? "IA" : "Jugador 1";
-  introBrownKeys.hidden = brownIsAi;
-  arenaBrownRole.textContent = brownIsAi ? "IA" : "Flechas ← ↑ ↓ →";
+  introBrownKeys.hidden = brownIsAi || isMobile;
+  introBrownTouch.hidden = brownIsAi || !isMobile;
+  arenaBrownRole.textContent = brownIsAi ? "IA" : (isMobile ? "Cruceta o deslizar" : "Flechas ← ↑ ↓ →");
   introWhiteRole.textContent = whiteIsAi ? whiteAiRole : "Jugador 2";
-  introWhiteKeys.hidden = whiteIsAi;
+  introWhiteKeys.hidden = whiteIsAi || isMobile;
   arenaWhiteRole.textContent = whiteIsAi ? whiteAiRole : "Teclas W A S D";
+  const showTouchControls = isMobile && !brownIsAi;
+  touchControls.hidden = !showTouchControls;
+  board.classList.toggle("is-swipeable", showTouchControls);
 }
 
+function syncDeviceMode() {
+  isMobile = mobileQuery.matches;
+  syncPickerAvailability(startMode);
+  syncPickerAvailability(restartMode);
+  updateModeLabels(game.isGameStarted ? game.mode : selectedMode(startMode));
+}
+
+mobileQuery.addEventListener("change", syncDeviceMode);
 startMode.addEventListener("change", () => updateModeLabels(selectedMode(startMode)));
-updateModeLabels(selectedMode(startMode));
+syncDeviceMode();
 
 function start() {
   if (game.isGameStarted) return;
@@ -178,8 +214,9 @@ matchDialog.addEventListener("close", () => {
     game.stop();
     arena.hidden = true;
     intro.hidden = false;
-    const option = selectMode(startMode, game.mode);
-    updateModeLabels(game.mode);
+    const nextMode = allowedMode(game.mode);
+    const option = selectMode(startMode, nextMode);
+    updateModeLabels(nextMode);
     window.scrollTo(0, 0);
     option.focus();
     return;
