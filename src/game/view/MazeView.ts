@@ -1,8 +1,8 @@
 import { CELL_SIZE, MARGIN_LEFT, MARGIN_TOP } from "../../constants/constants";
-import spriteArt from "../../images/maze-sprites.svg?raw";
 import type { Collectible } from "../Collectible";
 import type { Game } from "../Game";
 import type { GameEvent, Movement, PlayerNumber } from "../models";
+import { wallKey, type PortalPair, type PortalTraversal, type PortalWall } from "../portals";
 import type { Position } from "../Position";
 import { cellCenter, interiorWalls } from "./geometry";
 
@@ -23,6 +23,11 @@ const facings: Record<Movement, string> = {
 const nudges: Record<Movement, [number, number]> = {
   TOP: [0, -2.6], RIGHT: [2.6, 0], BOTTOM: [0, 2.6], LEFT: [-2.6, 0],
 };
+
+const portalColors = [
+  "#236260", "#9d3e53", "#305e9d", "#653982", "#456425",
+  "#9a421d", "#665319", "#48478c", "#80365e", "#563b31",
+];
 
 const poses = {
   scamper: {
@@ -50,8 +55,17 @@ const poses = {
 type Actor = ReturnType<typeof createActor>;
 type Pose = keyof typeof poses | "bump";
 
+function wallCenter({ negative, positive }: PortalWall) {
+  const first = cellCenter(negative);
+  const second = cellCenter(positive);
+  return `translate(${(first.x + second.x) / 2} ${(first.y + second.y) / 2})`;
+}
+
 function createActor(player: PlayerNumber) {
-  const root = svg("g", { class: "hamster-actor", "data-player": player, "data-pose": "idle" });
+  const root = svg("g", {
+    class: player === 2 ? "hamster-actor hamster-white" : "hamster-actor",
+    "data-player": player, "data-pose": "idle",
+  });
   const shadow = svg("ellipse", { class: "hamster-shadow", cy: 9.5, rx: 8.5, ry: 2.5 });
   const halo = svg("g", { class: "hamster-halo" });
   halo.append(
@@ -70,6 +84,7 @@ function createActor(player: PlayerNumber) {
 export class MazeView {
   private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private readonly walls = svg("g", { class: "maze-walls" });
+  private readonly portals = svg("g", { class: "maze-portals", "aria-hidden": "true" });
   private readonly items = svg("g");
   private readonly players = svg("g");
   private readonly effects = svg("g", { class: "maze-effects" });
@@ -77,13 +92,10 @@ export class MazeView {
   private actors = { 1: createActor(1), 2: createActor(2) };
 
   constructor(board: SVGSVGElement) {
-    // The parser only receives bundled, authored artwork.
-    const art = new DOMParser().parseFromString(spriteArt, "image/svg+xml").querySelector("defs")!;
     board.append(
-      art,
       svg("rect", { class: "maze-floor", width: "100%", height: "100%", rx: 11 }),
       svg("rect", { fill: "url(#maze-grain)", width: "100%", height: "100%", rx: 11 }),
-      this.walls, this.items, this.players, this.effects,
+      this.walls, this.portals, this.items, this.players, this.effects,
     );
     this.reduceMotion.addEventListener("change", () => {
       if (this.reduceMotion.matches) this.clearMotion();
@@ -91,13 +103,21 @@ export class MazeView {
   }
 
   update(game: Game, event: GameEvent) {
+    if (event.type === "stop") {
+      this.clearBoard();
+      return;
+    }
     if (event.type === "start") this.reset(game);
+    if (event.type === "start" || (event.type === "move" && event.portalsChanged)) {
+      this.updatePortals(game.portals.pairs);
+    }
     this.updateItems(game.collectibles);
 
     const { player1Properties: first, player2Properties: second } = game.gameProperties;
     const shared = first.position.equals(second.position);
-    this.placeActor(this.actors[1], first.position, first.wallsCanJump, shared ? -1 : 0);
-    this.placeActor(this.actors[2], second.position, second.wallsCanJump, shared ? 1 : 0);
+    const teleported = event.type === "move" && event.portal ? event.player : undefined;
+    this.placeActor(this.actors[1], first.position, first.wallsCanJump, shared ? -1 : 0, teleported === 1);
+    this.placeActor(this.actors[2], second.position, second.wallsCanJump, shared ? 1 : 0, teleported === 2);
 
     if (event.type === "blocked") {
       const actor = this.actors[event.player];
@@ -108,10 +128,17 @@ export class MazeView {
     }
   }
 
-  private reset(game: Game) {
+  private clearBoard() {
     this.clearMotion();
     this.items.replaceChildren();
     this.itemViews.clear();
+    this.players.replaceChildren();
+    this.walls.replaceChildren();
+    this.portals.replaceChildren();
+  }
+
+  private reset(game: Game) {
+    this.clearBoard();
     this.actors = { 1: createActor(1), 2: createActor(2) };
     this.players.replaceChildren(this.actors[1].root, this.actors[2].root);
 
@@ -129,10 +156,28 @@ export class MazeView {
   private clearMotion() {
     for (const actor of Object.values(this.actors)) {
       actor.animation?.cancel();
+      actor.animation = undefined;
       actor.root.dataset.pose = "idle";
     }
     for (const animation of this.effects.getAnimations({ subtree: true })) animation.cancel();
     this.effects.replaceChildren();
+  }
+
+  private updatePortals(pairs: readonly PortalPair[]) {
+    this.portals.replaceChildren();
+    for (const { id, walls } of pairs) {
+      for (const wall of walls) {
+        const vertical = wall.negative.x !== wall.positive.x;
+        const marker = svg("g", {
+          class: "portal-marker", "data-portal": id, "data-wall": wallKey(wall.negative, wall.positive),
+          transform: wallCenter(wall), color: portalColors[id - 1],
+        });
+        const label = svg("text", { "text-anchor": "middle", "dominant-baseline": "central" });
+        label.textContent = String(id);
+        marker.append(svg("path", { d: vertical ? "M0 -11V11" : "M-11 0H11" }), svg("circle", { r: 8.6 }), label);
+        this.portals.append(marker);
+      }
+    }
   }
 
   private updateItems(collectibles: readonly Collectible[]) {
@@ -159,9 +204,10 @@ export class MazeView {
     }
   }
 
-  private placeActor(actor: Actor, position: Position, passes: number, overlap: -1 | 0 | 1) {
+  private placeActor(actor: Actor, position: Position, passes: number, overlap: -1 | 0 | 1, teleported: boolean) {
     const { x, y } = cellCenter(position);
     actor.root.dataset.cell = position.hashCode();
+    actor.root.classList.toggle("is-teleporting", teleported);
     actor.root.style.transform = `translate(${x + 5.8 * overlap}px, ${y + 3 * overlap}px)`;
     actor.root.classList.toggle("is-sharing", overlap !== 0);
     actor.root.classList.toggle("is-charged", passes > 0);
@@ -177,12 +223,28 @@ export class MazeView {
     const actor = this.actors[event.player];
     this.face(actor, event.direction);
     const wheel = event.collected?.kind === "wheel" ? event.collected : undefined;
-    const pose = wheel ? "charge" : event.crossedWall ? "phase" : event.collected ? "munch" : "scamper";
+    const pose = wheel ? "charge" : (event.portal || event.crossedWall) ? "phase" : event.collected ? "munch" : "scamper";
     this.animatePose(actor, pose, event.direction);
     if (this.reduceMotion.matches) return;
+    if (event.portal) this.portalBurst(event.portal);
     if (event.crossedWall) this.wallRipple(event.from, event.to);
     if (wheel) this.pickup(event.to, wheel.wallsJumpPowerup);
     else if (event.collected) this.pickup(event.to);
+  }
+
+  private portalBurst({ id, entry, exit }: PortalTraversal) {
+    for (const wall of [entry, exit]) {
+      const effect = svg("g", { transform: wallCenter(wall), color: portalColors[id - 1] });
+      const ring = svg("circle", { class: "portal-ripple", r: 10 });
+      effect.append(ring);
+      this.effects.append(effect);
+      const animation = ring.animate([
+        { transform: "scale(.65)", opacity: .9 },
+        { transform: "scale(1.05)", opacity: .85, offset: .25 },
+        { transform: "scale(1.9)", opacity: 0 },
+      ], { duration: 360, easing: "ease-out" });
+      animation.onfinish = () => effect.remove();
+    }
   }
 
   private animatePose(actor: Actor, pose: Pose, direction: Movement) {

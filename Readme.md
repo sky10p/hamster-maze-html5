@@ -1,23 +1,43 @@
 # Hamster Maze HTML5 Game
 
-Hamster Maze is a local two-player game built with TypeScript and animated SVG.
-Two hamsters compete to collect fruit in a randomly generated maze.
+**[Play Hamster Maze online on GitHub Pages](https://sky10p.github.io/hamster-maze-html5/)**
+
+Hamster Maze is a game built with TypeScript and animated SVG. Two hamsters
+compete to collect fruit in a randomly generated maze.
 
 [Watch the before-and-after video](video/hamster-maze-before-after.mp4) or open
 the [editable Remotion project](video/README.md).
 
 ## Gameplay
 
-Click **Jugar** or press **Enter** to start. Fruit appears one second into the
-match. A special wheel awards passes that let a hamster cross interior walls.
+Select **0 jugadores** to watch two AIs compete, **1 jugador** to play against
+the AI, or **2 jugadores** to share a keyboard. Click **Jugar** or **Ver partida**,
+or press **Enter**. Each match starts with one fruit. Collecting the last fruit
+immediately spawns another, and extra items appear on a timer. A special wheel
+awards passes that let a hamster cross interior walls.
 
-| Player | Hamster | Controls |
+Every match starts with 1–10 pairs of numbered portals. Move into a marked wall
+to emerge at its matching number. Move back into the exit wall to return while
+that pair is active. Portal crossings are free, and the whole layout changes
+after every five items collected by the two hamsters combined. Fruit and wheels
+both count toward the refresh.
+
+| Mode | Brown hamster | White hamster |
 | --- | --- | --- |
-| 1 | Brown | Arrow keys |
-| 2 | White | W, A, S, D |
+| 0 players | AI | AI |
+| 1 player | Arrow keys | AI |
+| 2 players | Arrow keys | W, A, S, D |
 
-Use **Volver a empezar** to restart. Confirm to generate a new maze and reset both
-players' scores and passes. Cancel or press **Escape** to keep playing.
+AI hamsters use the current portals and their available wall passes to find
+shortcuts to collectibles. They earn passes by collecting wheels and favor a
+wheel when two targets cost the same to reach. In **IA contra IA**, the two
+hamsters alternate who moves first on each tick.
+
+Use **Volver a empezar** to restart or change modes. Confirm to generate a new
+maze and reset both scores and passes. Cancel or press **Escape** to resume the
+current match.
+
+Use **Inicio** to leave the match and return to the mode selector.
 
 ## Getting started
 
@@ -41,12 +61,9 @@ server without opening a browser.
 | `pnpm test` | Run the tests once. |
 | `pnpm test:coverage` | Run the tests and save the report in `coverage/`. |
 
-Deploy the contents of `dist/` to a static web server.
-
-## Future development
-
-The game can serve as a foundation for a single-player mode with an AI opponent,
-using approaches such as A* pathfinding or neural networks.
+Pushes to `master` automatically build `dist/` and deploy the live game to
+[GitHub Pages](https://sky10p.github.io/hamster-maze-html5/) via GitHub Actions.
+You can also deploy the contents of `dist/` to any static web server.
 
 ## Contributing
 

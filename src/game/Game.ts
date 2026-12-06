@@ -1,20 +1,27 @@
 import { MAX_SPRITES, MAZE_DIMENSION_X, MAZE_DIMENSION_Y } from "../constants/constants";
 import { random } from "../utils/random";
 import { createCollectible, type Collectible } from "./Collectible";
+import { chooseAiMove } from "./hamsterAI";
 import { Maze } from "./Maze";
-import type { GameEvent, GameProperties, Movement, PlayerNumber, PlayerProperties } from "./models";
+import {
+  aiPlayersByMode,
+  isAiControlled,
+  type GameEvent,
+  type GameMode,
+  type GameProperties,
+  type Movement,
+  type PlayerNumber,
+  type PlayerProperties,
+} from "./models";
+import { legalStep } from "./movement";
+import { EMPTY_PORTALS, generatePortals, PICKUPS_PER_PORTAL_LAYOUT } from "./portals";
 import { Position } from "./Position";
 
-function createPlayer(): PlayerProperties {
-  return { position: new Position(0, 0), score: 0, wallsCanJump: 0 };
+function createPlayer(position = new Position(0, 0)): PlayerProperties {
+  return { position, score: 0, wallsCanJump: 0, movement: undefined };
 }
 
-const steps = {
-  TOP: { x: 0, y: -1, wall: "top" },
-  RIGHT: { x: 1, y: 0, wall: "right" },
-  BOTTOM: { x: 0, y: 1, wall: "bottom" },
-  LEFT: { x: -1, y: 0, wall: "left" },
-} as const;
+const AI_STEP_DELAY = 250;
 
 export class Game {
   isGameStarted = false;
@@ -26,36 +33,72 @@ export class Game {
   collectibles: Collectible[] = [];
 
   private spawnTimer?: ReturnType<typeof setTimeout>;
+  private aiTimer?: ReturnType<typeof setTimeout>;
+  private firstAiIndex = 0;
+  private currentMode: GameMode = "two-player";
   private nextSpawnAt = 0;
   private spawnDelayRemaining = 0;
   private isPaused = false;
-  private hasSpawned = false;
+  private portalLayout = EMPTY_PORTALS;
+  private portalPickupCount = 0;
 
   constructor(private readonly onChange: (event: GameEvent) => void = () => {}) {}
 
-  start() {
+  get mode(): GameMode {
+    return this.currentMode;
+  }
+
+  get portals() {
+    return this.portalLayout;
+  }
+
+  get pickupsUntilPortalRefresh() {
+    return PICKUPS_PER_PORTAL_LAYOUT - this.portalPickupCount;
+  }
+
+  start(mode: GameMode = this.mode) {
     this.clearSpawnTimer();
+    this.clearAiTimer();
+    this.currentMode = mode;
     this.isGameStarted = true;
     this.isPaused = false;
-    this.hasSpawned = false;
     this.collectibles = [];
     this.maze.initialize();
     this.maze.generate();
+    this.portalLayout = generatePortals(this.maze);
+    this.portalPickupCount = 0;
 
     const cells = this.maze.getCells();
     const first = random(cells.length);
     const second = (first + 1 + random(cells.length - 1)) % cells.length;
     const { player1Properties, player2Properties } = this.gameProperties;
-    Object.assign(player1Properties, {
-      position: cells[first].position, score: 0, wallsCanJump: 0, movement: undefined,
-    });
-    Object.assign(player2Properties, {
-      position: cells[second].position, score: 0, wallsCanJump: 0, movement: undefined,
-    });
+    Object.assign(player1Properties, createPlayer(cells[first].position));
+    Object.assign(player2Properties, createPlayer(cells[second].position));
     this.updateCell(player1Properties.position);
     this.updateCell(player2Properties.position);
+    this.addCollectible("fruit");
+    const aiCount = aiPlayersByMode[mode].length;
+    this.firstAiIndex = aiCount > 1 ? random(aiCount) : 0;
     this.scheduleSpawn(1000);
+    this.scheduleAiStep();
     this.onChange({ type: "start" });
+  }
+
+  stop() {
+    if (!this.isGameStarted) return;
+
+    this.isGameStarted = false;
+    this.isPaused = false;
+    this.clearSpawnTimer();
+    this.clearAiTimer();
+    this.collectibles = [];
+    this.portalLayout = EMPTY_PORTALS;
+    this.portalPickupCount = 0;
+    for (const player of Object.values(this.gameProperties)) {
+      this.maze.getCell(player.position).state = "EMPTY";
+      Object.assign(player, createPlayer());
+    }
+    this.onChange({ type: "stop" });
   }
 
   pause() {
@@ -63,54 +106,65 @@ export class Game {
     this.isPaused = true;
     this.spawnDelayRemaining = Math.max(0, this.nextSpawnAt - Date.now());
     this.clearSpawnTimer();
+    this.clearAiTimer();
   }
 
   resume() {
     if (!this.isPaused) return;
     this.isPaused = false;
     this.scheduleSpawn(this.spawnDelayRemaining);
+    this.scheduleAiStep();
   }
 
   move(playerNumber: PlayerNumber, movement: Movement) {
+    if (isAiControlled(this.mode, playerNumber)) return;
+    this.movePlayer(playerNumber, movement);
+  }
+
+  private movePlayer(playerNumber: PlayerNumber, movement: Movement) {
     if (!this.isGameStarted || this.isPaused) return;
 
     const player = this.getPlayer(playerNumber);
     const current = player.position;
-    const step = steps[movement];
-    const next = new Position(current.x + step.x, current.y + step.y);
-    if (next.x < 0 || next.x >= this.maze.dimensionX ||
-        next.y < 0 || next.y >= this.maze.dimensionY) {
+    const step = legalStep(this.maze, current, movement, player.wallsCanJump, this.portals);
+    if (!step) {
       this.onChange({ type: "blocked", player: playerNumber, direction: movement });
       return;
     }
 
-    const crossesWall = this.maze.getCell(current).walls[step.wall];
-    if (crossesWall && player.wallsCanJump === 0) {
-      this.onChange({ type: "blocked", player: playerNumber, direction: movement });
-      return;
-    }
-
-    if (crossesWall) player.wallsCanJump--;
-    player.movement = movement;
+    const { to: next, direction, crossedWall, portal } = step;
+    if (crossedWall) player.wallsCanJump--;
+    player.movement = direction;
     player.position = next;
     this.updateCell(current);
     this.updateCell(next);
 
     const collectible = this.collectibles.find((item) => item.position.equals(next));
+    let portalsChanged = false;
     if (collectible) {
       player.score++;
       player.wallsCanJump += collectible.wallsJumpPowerup;
       this.collectibles = this.collectibles.filter((item) => item !== collectible);
+      this.portalPickupCount++;
+      if (this.portalPickupCount === PICKUPS_PER_PORTAL_LAYOUT) {
+        this.portalLayout = generatePortals(this.maze, this.portals);
+        this.portalPickupCount = 0;
+        portalsChanged = true;
+      }
+      if (!this.collectibles.some((item) => item.kind === "fruit")) {
+        this.addCollectible("fruit");
+      }
     }
 
     this.onChange({
-      type: "move", player: playerNumber, direction: movement, from: current, to: next,
-      crossedWall: crossesWall, collected: collectible,
+      type: "move", player: playerNumber, direction, from: current, to: next,
+      crossedWall, collected: collectible, portal, portalsChanged,
     });
   }
 
   grantWallPasses(playerNumber: PlayerNumber) {
     if (!this.isGameStarted || this.isPaused) return;
+    if (isAiControlled(this.mode, playerNumber)) return;
     this.getPlayer(playerNumber).wallsCanJump += 10;
     this.onChange({ type: "passes", player: playerNumber });
   }
@@ -134,26 +188,50 @@ export class Game {
     this.spawnTimer = undefined;
   }
 
+  private clearAiTimer() {
+    clearTimeout(this.aiTimer);
+    this.aiTimer = undefined;
+  }
+
+  private scheduleAiStep() {
+    const players = aiPlayersByMode[this.mode];
+    if (!this.isGameStarted || players.length === 0 || this.isPaused || this.aiTimer !== undefined) return;
+
+    this.aiTimer = setTimeout(() => {
+      this.aiTimer = undefined;
+      // Take turns going first so neither hamster always wins a simultaneous race.
+      for (let offset = 0; offset < players.length; offset++) {
+        const number = players[(this.firstAiIndex + offset) % players.length];
+        const player = this.getPlayer(number);
+        const step = chooseAiMove(this.maze, player.position, player.wallsCanJump, this.collectibles, this.portals);
+        if (step) this.movePlayer(number, step);
+      }
+      this.firstAiIndex = (this.firstAiIndex + 1) % players.length;
+      this.scheduleAiStep();
+    }, AI_STEP_DELAY);
+  }
+
   private scheduleSpawn(delay: number) {
+    if (!this.isGameStarted || this.isPaused || this.spawnTimer !== undefined) return;
+
     this.nextSpawnAt = Date.now() + delay;
     this.spawnTimer = setTimeout(() => {
-      this.addCollectible();
+      this.spawnTimer = undefined;
+      if (this.addCollectible()) this.onChange({ type: "spawn" });
       this.scheduleSpawn(1000 + random(9000));
     }, delay);
   }
 
-  private addCollectible() {
-    if (this.collectibles.length >= MAX_SPRITES) return;
+  private addCollectible(kind?: Collectible["kind"]) {
+    if (this.collectibles.length >= MAX_SPRITES) return false;
 
     const openCells = this.maze.getCells().filter((cell) =>
       cell.state === "EMPTY" && !this.collectibles.some((item) => item.position.equals(cell.position)),
     );
-    if (openCells.length === 0) return;
+    if (openCells.length === 0) return false;
 
     const position = openCells[random(openCells.length)].position;
-    const kind = this.hasSpawned && random(7) === 6 ? "wheel" : "fruit";
-    this.collectibles.push(createCollectible(position, kind));
-    this.hasSpawned = true;
-    this.onChange({ type: "spawn" });
+    this.collectibles.push(createCollectible(position, kind ?? (random(7) === 6 ? "wheel" : "fruit")));
+    return true;
   }
 }

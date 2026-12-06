@@ -1,5 +1,5 @@
 import type { Game } from "./Game";
-import type { Movement } from "./models";
+import { isAiControlled, type Movement } from "./models";
 
 const playerKeys = new Map<string, [1 | 2, Movement]>([
   ["arrowup", [1, "TOP"]],
@@ -12,13 +12,14 @@ const playerKeys = new Map<string, [1 | 2, Movement]>([
   ["a", [2, "LEFT"]],
 ]);
 
-export function registerKeyLoggers(game: Game, restartDialog: HTMLDialogElement) {
+export function registerKeyLoggers(game: Game, matchDialog: HTMLDialogElement) {
   document.addEventListener("keydown", (event) => {
-    if (!game.isGameStarted || restartDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!game.isGameStarted || matchDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
 
     const key = event.key.toLowerCase();
     const move = playerKeys.get(key);
     if (move) {
+      if (isAiControlled(game.mode, move[0])) return;
       event.preventDefault();
       game.move(...move);
     } else if (key === "z") {
