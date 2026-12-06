@@ -2,15 +2,24 @@
   "name": "hamster-maze-html5",
   "version": "1.0.0",
   "description": "A maze game where two hamsters compete to collect more food than the other",
-  "main": "hamster.html",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "start": "webpack serve --mode development --config webpack.config.js --open",
-    "build": "webpack",
-    "test": "jest"
+    "dev": "vite",
+    "start": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/sky10p/HamsterMazeHtml5.git"
+    "url": "git+ssh://git@github.com/sky10p/hamster-maze-html5.git"
   },
   "keywords": [
     "maze",
@@ -20,23 +29,13 @@
   "author": "Pablo Guijarro Ramírez",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/sky10p/HamsterMazeHtml5/issues"
+    "url": "https://github.com/sky10p/hamster-maze-html5/issues"
   },
-  "homepage": "https://github.com/sky10p/HamsterMazeHtml5#readme",
+  "homepage": "https://github.com/sky10p/hamster-maze-html5#readme",
   "devDependencies": {
-    "@types/jest": "^29.5.0",
-    "copy-webpack-plugin": "^11.0.0",
-    "html-webpack-plugin": "^5.5.0",
-    "jest": "^29.5.0",
-    "ts-jest": "^29.0.5",
-    "ts-loader": "^9.4.2",
-    "typescript": "^5.0.2",
-    "webpack": "^5.76.2",
-    "webpack-cli": "^5.0.1",
-    "webpack-dev-server": "^4.13.1"
-  },
-  "volta": {
-    "node": "18.15.0",
-    "yarn": "3.5.0"
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   }
 }

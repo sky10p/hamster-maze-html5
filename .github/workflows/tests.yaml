@@ -1,24 +1,29 @@
 name: pull-request
 on:
   pull_request:
-    branches: [ master ]
+    branches: [master]
   push:
-    branches:
-      - master
+    branches: [master]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
       - name: Set up node
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v7
         with:
-          node-version: '18'
-          cache: 'yarn'
+          node-version-file: .nvmrc
+          cache: pnpm
       - name: Install dependencies
-        run: yarn install
-      - name: Build project
-        run: yarn build
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm typecheck
       - name: Run tests
-        run: yarn test
+        run: pnpm test
+      - name: Build project
+        run: pnpm build

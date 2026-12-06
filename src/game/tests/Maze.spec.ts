@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import { Maze } from "../Maze";
 import { Position } from "../Position";
 

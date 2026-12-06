@@ -29,7 +29,7 @@ export class Maze implements IDrawable {
     graphics: CanvasRenderingContext2D,
     gameProperties: GameProperties
   ) {
-    graphics.strokeStyle = "rgb(0,0,0)";
+    graphics.strokeStyle = "#4e4934";
     graphics.beginPath();
     for (let i = 0; i < this.dimensionX; i++) {
       for (let j = 0; j < this.dimensionY; j++) {

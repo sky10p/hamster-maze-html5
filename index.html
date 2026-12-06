@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hamster Maze</title>
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <img src="/src/images/hamster-mark.svg" width="38" height="38" alt="">
+      <span>Hamster Maze</span>
+    </div>
+    <span class="game-format"><span aria-hidden="true"></span> 2 jugadores · Mismo teclado</span>
+  </header>
+
+  <main>
+    <section class="intro" id="intro" aria-labelledby="intro-title">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1 id="intro-title">Hamster<br><em>Maze</em><span>.</span></h1>
+          <p>Recorre el laberinto y recoge más fruta que el otro hámster. Si encuentras una rueda especial, podrás atravesar paredes.</p>
+          <div class="hero-actions">
+            <button type="button" class="button button-primary" id="start">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.6a.8.8 0 0 1 1.2-.7l8.4 5.4a.8.8 0 0 1 0 1.4l-8.4 5.4a.8.8 0 0 1-1.2-.7Z"/></svg>
+              Jugar
+            </button>
+            <span class="enter-hint">o pulsa <kbd>Enter</kbd></span>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <img src="/src/images/hamster-habitat.svg" alt="" width="658" height="445">
+        </div>
+      </div>
+
+      <section class="controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Cómo jugar</h2>
+        <div class="player-grid">
+          <article class="player-card brown">
+            <div class="player-avatar"><img src="/src/images/hamster-mark.svg" alt="" width="32" height="32"></div>
+            <div class="player-name"><span>Jugador 1</span><strong>Hámster marrón</strong></div>
+            <div class="key-group" aria-label="Flechas del teclado">
+              <kbd aria-hidden="true">←</kbd><kbd aria-hidden="true">↑</kbd><kbd aria-hidden="true">↓</kbd><kbd aria-hidden="true">→</kbd>
+            </div>
+          </article>
+          <article class="player-card white">
+            <div class="player-avatar"><img src="/src/images/hamster-mark.svg" alt="" width="32" height="32"></div>
+            <div class="player-name"><span>Jugador 2</span><strong>Hámster blanco</strong></div>
+            <div class="key-group" aria-label="Teclas W, A, S y D">
+              <kbd>A</kbd><kbd>W</kbd><kbd>S</kbd><kbd>D</kbd>
+            </div>
+          </article>
+        </div>
+      </section>
+    </section>
+
+    <section id="arena" class="arena" aria-labelledby="arena-title" hidden>
+      <div class="arena-header">
+        <h1 id="arena-title">El laberinto</h1>
+        <button type="button" class="button button-outline" id="restart">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6"/></svg>
+          Volver a empezar
+        </button>
+      </div>
+      <div class="player-grid scoreboards">
+        <section class="player-card brown" aria-label="Marcador del hámster marrón">
+          <div class="player-avatar"><img src="/src/images/hamster-mark.svg" alt="" width="32" height="32"></div>
+          <div class="player-name"><span>Flechas ← ↑ ↓ →</span><strong>Hámster marrón</strong></div>
+          <div class="stats">
+            <div class="stat"><strong id="score-1">0</strong><span>Puntos</span></div>
+            <div class="stat"><strong id="passes-1">0</strong><span>Pases</span></div>
+          </div>
+        </section>
+        <section class="player-card white" aria-label="Marcador del hámster blanco">
+          <div class="player-avatar"><img src="/src/images/hamster-mark.svg" alt="" width="32" height="32"></div>
+          <div class="player-name"><span>Teclas W A S D</span><strong>Hámster blanco</strong></div>
+          <div class="stats">
+            <div class="stat"><strong id="score-2">0</strong><span>Puntos</span></div>
+            <div class="stat"><strong id="passes-2">0</strong><span>Pases</span></div>
+          </div>
+        </section>
+      </div>
+      <div class="board">
+        <canvas id="canvas" width="850" height="450" tabindex="-1" aria-label="Tablero del laberinto" aria-describedby="arena-hint">
+          Tu navegador no admite el tablero del juego.
+        </canvas>
+      </div>
+      <p class="arena-hint" id="arena-hint">Recoge fruta para sumar puntos. Las ruedas especiales dan pases para atravesar paredes interiores.</p>
+    </section>
+  </main>
+
+  <dialog id="restart-dialog" aria-labelledby="restart-title" aria-describedby="restart-description">
+    <form method="dialog">
+      <h2 id="restart-title">¿Volver a empezar?</h2>
+      <p id="restart-description">Se borrarán los puntos y los pases de ambos hámsteres y se generará otro laberinto.</p>
+      <div class="dialog-actions">
+        <button class="button button-outline" value="cancel" autofocus>Cancelar</button>
+        <button class="button button-primary" value="restart">Reiniciar partida</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/src/index.ts"></script>
+</body>
+</html>

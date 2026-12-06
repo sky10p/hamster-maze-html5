@@ -30,6 +30,13 @@ export class Cell implements IDrawable {
   }
 
   draw(graphics: CanvasRenderingContext2D, gameProperties: GameProperties) {
+    if (this.state !== "EMPTY") {
+      const x = MARGIN_LEFT + this.position.x * (CELL_SIZE + 1);
+      const y = MARGIN_TOP + this.position.y * (CELL_SIZE + 1);
+      graphics.fillStyle = this.state === "PLAYER_1" ? "#eac69c" : "#c7d39f";
+      graphics.fillRect(x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+    }
+
     if (this.walls.top === true) {
       graphics.moveTo(
         MARGIN_LEFT + this.position.x + this.position.x * CELL_SIZE,
@@ -70,7 +77,8 @@ export class Cell implements IDrawable {
         MARGIN_TOP + this.position.y + this.position.y * CELL_SIZE + CELL_SIZE
       );
     }
-    if (this.state == "PLAYER_1" || this.state == "BOTH") {
+    const { player1Properties, player2Properties } = gameProperties;
+    if ((this.state === "PLAYER_1" || this.state === "BOTH") && player1Properties.sprite.naturalWidth > 0) {
       if (!gameProperties.player1Properties.movement) {
         graphics.drawImage(
           gameProperties.player1Properties.sprite,
@@ -133,7 +141,7 @@ export class Cell implements IDrawable {
         );
       }
     }
-    if (this.state == "PLAYER_2" || this.state == "BOTH") {
+    if ((this.state === "PLAYER_2" || this.state === "BOTH") && player2Properties.sprite.naturalWidth > 0) {
       if (!gameProperties.player2Properties.movement) {
         graphics.drawImage(
           gameProperties.player2Properties.sprite,

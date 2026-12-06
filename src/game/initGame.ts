@@ -1,13 +1,21 @@
 import { Game } from "./Game";
-import { registerKeyLoggers } from "./keyLoggers";
-import { GameProperties } from "./models";
+import brownHamsterUrl from "../images/hamster.png";
+import whiteHamsterUrl from "../images/hamster_blanco.png";
+import fruitUrl from "../images/frutas.png";
+import wheelUrl from "../images/rueda.png";
+import type { GameProperties } from "./models";
 import { Position } from "./Position";
 
-export const initGame = (): Game => {
-  const spritePlayer1 = new Image();
-  const spritePlayer2 = new Image();
-  spritePlayer1.src = "images/hamster.png";
-  spritePlayer2.src = "images/hamster_blanco.png";
+export const initGame = (canvas: HTMLCanvasElement, onChange: (players: GameProperties) => void): Game => {
+  const loadImage = (source: string) => {
+    const image = new Image();
+    image.src = source;
+    return image;
+  };
+  const spritePlayer1 = loadImage(brownHamsterUrl);
+  const spritePlayer2 = loadImage(whiteHamsterUrl);
+  const fruit = loadImage(fruitUrl);
+  const wheel = loadImage(wheelUrl);
 
   const gameProperties: GameProperties = {
     player1Properties: {
@@ -24,8 +32,9 @@ export const initGame = (): Game => {
     },
   };
 
-  const game = Game.createGame("canvas", gameProperties);
-  registerKeyLoggers(game);
-  game.init();
+  const game = new Game(canvas, gameProperties, { fruit, wheel }, () => onChange(gameProperties));
+  for (const image of [spritePlayer1, spritePlayer2, fruit, wheel]) {
+    image.addEventListener("load", () => game.render(), { once: true });
+  }
   return game;
 };

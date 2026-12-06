@@ -1,74 +1,58 @@
 # Hamster Maze HTML5 Game
 
-This project, "hamster-maze-html5", is a simple, yet fun, maze game implemented in TypeScript and HTML5 using the canvas API. The game features two hamsters competing to collect more fruits than the other player within the maze. In addition to fruits, a special wheel can appear that allows the hamster to temporarily pass through walls.
+Hamster Maze is a local two-player game built with TypeScript and the HTML5
+Canvas API. Two hamsters compete to collect fruit in a randomly generated maze.
 
-The game is designed for two players but also serves as a foundation for the implementation of AI algorithms (A*, neural networks, etc.) to enable one of the hamsters to move autonomously.
+[Watch the before-and-after video](video/hamster-maze-before-after.mp4) or open
+the [editable Remotion project](video/README.md).
 
 ## Gameplay
 
-Two hamsters are placed in a randomly generated maze, and the objective is to collect more fruits than the other player. The game features a special wheel that, when collected, allows the hamster to pass through walls for a limited time.
+Click **Jugar** or press **Enter** to start. Fruit appears one second into the
+match. A special wheel awards passes that let a hamster cross interior walls.
 
-### Controls
+| Player | Hamster | Controls |
+| --- | --- | --- |
+| 1 | Brown | Arrow keys |
+| 2 | White | W, A, S, D |
 
-* Player 1:
+Use **Volver a empezar** to restart. Confirm to generate a new maze and reset both
+players' scores and passes. Cancel or press **Escape** to keep playing.
 
-    * Move Up: Arrow Up
-    * Move Down: Arrow Down
-    * Move Left: Arrow Left
-    * Move Right: Arrow Right
+## Getting started
 
-* Player 2:
-
-    * Move Up: W
-    * Move Down: S
-    * Move Left: A
-    * Move Right: D
-
-## Getting Started
-
-Follow these instructions to get the game running on your local machine.
-
-### Prerequisites
-
-* Node.js
-* yarn
-
-### Installation
-
-1. Clone the repository
+Install Node.js 24 LTS and pnpm 12.26.0, the version pinned in `package.json`.
 
 ```bash
 git clone git@github.com:sky10p/hamster-maze-html5.git
-```
-
-2. Change directory to the project folder
-
-```bash
 cd hamster-maze-html5
+pnpm install --frozen-lockfile
+pnpm start
 ```
 
-3. Install the neccessary dependencies
+The game opens at <http://127.0.0.1:8080/>. Use `pnpm dev` to start the same
+server without opening a browser.
 
-```
-yarn install
-```
+| Command | Purpose |
+| --- | --- |
+| `pnpm build` | Generate the static site in `dist/`. |
+| `pnpm preview` | Serve the built site locally on port 8080. |
+| `pnpm typecheck` | Check TypeScript types. |
+| `pnpm test` | Run the tests once. |
+| `pnpm test:coverage` | Run the tests and save the report in `coverage/`. |
 
-4. Start the development server:
+Deploy the contents of `dist/` to a static web server.
 
-```sql
-yarn start
-```
+## Future development
 
-5. Open your browser and navigate to **http://localhost:8080** to start playing the game.
-
-## Future Development
-
-The project aims to incorporate various AI algorithms to make one of the hamsters move autonomously, transforming it into a single-player game with an AI opponent. Some possible AI implementations include A* pathfinding, neural networks, and other machine learning techniques.
+The game can serve as a foundation for a single-player mode with an AI opponent,
+using approaches such as A* pathfinding or neural networks.
 
 ## Contributing
 
-Feel free to fork the repository and submit pull requests for any improvements or new features you'd like to see in the game. Contributions are always welcome!
+Fork the repository and submit a pull request with improvements. GitHub Actions
+checks the types, tests, and build on pull requests and pushes to `master`.
 
 ## License
 
-This project is licensed under the MIT License
+This project is licensed under the MIT License.

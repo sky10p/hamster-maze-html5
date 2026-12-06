@@ -1,73 +1,43 @@
 import { CELL_SIZE, MARGIN_LEFT, MARGIN_TOP } from "../constants/constants";
 import { random } from "../utils/random";
-import { GameProperties, IDrawable } from "./models";
+import type { Position } from "./Position";
 
-export class Sprite implements IDrawable {
-    x: number;
-    y: number;
-    posX: number;
-    posY: number;
-    width: number;
-    height: number;
-    type: number;
-    image: HTMLImageElement;
-    wallsJumpPowerup: number;
+export type CollectibleImages = Record<"fruit" | "wheel", HTMLImageElement>;
 
-    
-    constructor(dimensionMazeX: number, dimensionMazeY: number) {
-        this.x = (random(dimensionMazeX));
-        this.y = random(dimensionMazeY);
-        this.type = random(7);
-        this.image = new Image();
-        if (this.type >= 0 && this.type <= 5) {
-            this.image.src = 'images/frutas.png';
-            this.wallsJumpPowerup = 0;
-            this.posX = 21 + random(3) * 175;
-            this.posY = 58 + random(2) * 175;
-            this.width = 175;
-            this.height = 175;
-        }
-        else {
+export class Sprite {
+  readonly wallsJumpPowerup: number;
+  private readonly image: HTMLImageElement;
+  private readonly sourceX: number;
+  private readonly sourceY: number;
+  private readonly sourceSize: number;
 
-
-
-            this.image.src = 'images/rueda.png';
-            this.wallsJumpPowerup = 1 + random(9);
-            this.posX = 0;
-            this.posY = 0;
-            this.width = 302;
-            this.height = 302;
-
-        }
-
+  constructor(
+    readonly position: Position,
+    images: CollectibleImages,
+    kind: keyof CollectibleImages,
+  ) {
+    this.image = images[kind];
+    if (kind === "wheel") {
+      this.wallsJumpPowerup = 1 + random(9);
+      this.sourceX = 0;
+      this.sourceY = 0;
+      this.sourceSize = 302;
+    } else {
+      this.wallsJumpPowerup = 0;
+      this.sourceX = 21 + random(3) * 175;
+      this.sourceY = 58 + random(2) * 175;
+      this.sourceSize = 175;
     }
-    draw(graphics: CanvasRenderingContext2D) {
-        graphics.drawImage(this.image, this.posX, this.posY, this.width, this.height, MARGIN_LEFT + this.x + (this.x * CELL_SIZE), MARGIN_TOP + this.y + (this.y * CELL_SIZE), CELL_SIZE, CELL_SIZE);
-    };
+  }
 
-    
-    intersectsH(gameProperties: GameProperties) : boolean {
-        var result = false;
-        if (this.x == gameProperties.player1Properties.position?.x && this.y == gameProperties.player1Properties.position.y) {
-            gameProperties.player1Properties.score++;
-            gameProperties.player1Properties.wallsCanJump += this.wallsJumpPowerup;
-            result = true;
-        }
-        if (this.x == gameProperties.player2Properties.position.x && this.y == gameProperties.player2Properties.position.y) {
-            gameProperties.player2Properties.score++;
-            gameProperties.player2Properties.wallsCanJump += this.wallsJumpPowerup;
-            result = true;
-        }
-
-        return result;
-    };
-
-    intersects(sprite: Sprite): boolean {
-        if (sprite != null) {
-            return (this.x == sprite.x && this.y == sprite.y);
-        }
-
-        return false;
-    };
-
+  draw(graphics: CanvasRenderingContext2D) {
+    if (!this.image.complete || this.image.naturalWidth === 0) return;
+    const { x, y } = this.position;
+    graphics.drawImage(
+      this.image,
+      this.sourceX, this.sourceY, this.sourceSize, this.sourceSize,
+      MARGIN_LEFT + x * (CELL_SIZE + 1), MARGIN_TOP + y * (CELL_SIZE + 1),
+      CELL_SIZE, CELL_SIZE,
+    );
+  }
 }
