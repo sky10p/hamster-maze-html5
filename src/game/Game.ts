@@ -203,7 +203,16 @@ export class Game {
       for (let offset = 0; offset < players.length; offset++) {
         const number = players[(this.firstAiIndex + offset) % players.length];
         const player = this.getPlayer(number);
-        const step = chooseAiMove(this.maze, player.position, player.wallsCanJump, this.collectibles, this.portals);
+        const rival = players.length > 1 ? this.getPlayer(number === 1 ? 2 : 1) : undefined;
+        const opponent = rival && {
+          position: rival.position,
+          passes: rival.wallsCanJump,
+          movedThisTick: offset > 0,
+          pickupsUntilPortalRefresh: this.pickupsUntilPortalRefresh,
+        };
+        const step = chooseAiMove(
+          this.maze, player.position, player.wallsCanJump, this.collectibles, this.portals, opponent,
+        );
         if (step) this.movePlayer(number, step);
       }
       this.firstAiIndex = (this.firstAiIndex + 1) % players.length;

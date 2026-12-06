@@ -482,4 +482,34 @@ describe("Game", () => {
       type: "move", player: 2, direction: "BOTTOM", portal: expect.objectContaining({ entry: refreshed.pairs[0].walls[0] }),
     }));
   });
+
+  it("pivots the trailing AI away in AI vs AI mode while keeping solo mode chasing directly", () => {
+    vi.spyOn(portals, "generatePortals").mockReturnValue(portals.EMPTY_PORTALS);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+
+    const setupCorridor = (mode: "ai-vs-ai" | "solo") => {
+      const game = new Game();
+      game.start(mode);
+      game.maze.initialize();
+      for (let x = 0; x < 7; x++) {
+        game.maze.breakWall(game.maze.getCell(new Position(x, 0)), game.maze.getCell(new Position(x + 1, 0)));
+      }
+      const { player1Properties: brown, player2Properties: white } = game.gameProperties;
+      brown.position = new Position(2, 0);
+      white.position = new Position(3, 0);
+      game.maze.getCell(brown.position).state = "PLAYER_1";
+      game.maze.getCell(white.position).state = "PLAYER_2";
+      game.collectibles = [{ kind: "fruit", fruit: "apple", position: new Position(0, 0), wallsJumpPowerup: 0 }];
+      return { game, brown, white };
+    };
+
+    const aiMatch = setupCorridor("ai-vs-ai");
+    vi.advanceTimersByTime(250);
+    expect(aiMatch.brown.position).toEqual(new Position(1, 0));
+    expect(aiMatch.white.position).toEqual(new Position(4, 0));
+
+    const soloMatch = setupCorridor("solo");
+    vi.advanceTimersByTime(250);
+    expect(soloMatch.white.position).toEqual(new Position(2, 0));
+  });
 });

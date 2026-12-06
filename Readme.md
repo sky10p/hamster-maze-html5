@@ -31,7 +31,11 @@ both count toward the refresh.
 AI hamsters use the current portals and their available wall passes to find
 shortcuts to collectibles. They earn passes by collecting wheels and favor a
 wheel when two targets cost the same to reach. In **IA contra IA**, the two
-hamsters alternate who moves first on each tick.
+hamsters alternate who moves first on each tick, track whether they can beat
+their rival to each collectible (peeling off to uncontested items or spending a
+pass when it flips a close race), and pivot to a strategic counter-position
+covering the opposite side of the maze whenever they cannot win the current
+race.
 
 Use **Volver a empezar** to restart or change modes. Confirm to generate a new
 maze and reset both scores and passes. Cancel or press **Escape** to resume the
