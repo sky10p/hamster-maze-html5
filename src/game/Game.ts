@@ -1,11 +1,13 @@
 import { MAX_SPRITES, MAZE_DIMENSION_X, MAZE_DIMENSION_Y } from "../constants/constants";
 import { random } from "../utils/random";
+import { createCollectible, type Collectible } from "./Collectible";
 import { Maze } from "./Maze";
-import type { GameProperties, Movement } from "./models";
+import type { GameEvent, GameProperties, Movement, PlayerNumber, PlayerProperties } from "./models";
 import { Position } from "./Position";
-import { Sprite, type CollectibleImages } from "./Sprite";
 
-type PlayerNumber = 1 | 2;
+function createPlayer(): PlayerProperties {
+  return { position: new Position(0, 0), score: 0, wallsCanJump: 0 };
+}
 
 const steps = {
   TOP: { x: 0, y: -1, wall: "top" },
@@ -17,32 +19,26 @@ const steps = {
 export class Game {
   isGameStarted = false;
   readonly maze = new Maze(MAZE_DIMENSION_X, MAZE_DIMENSION_Y);
-  sprites: Sprite[] = [];
+  readonly gameProperties: GameProperties = {
+    player1Properties: createPlayer(),
+    player2Properties: createPlayer(),
+  };
+  collectibles: Collectible[] = [];
 
-  private readonly graphics: CanvasRenderingContext2D;
   private spawnTimer?: ReturnType<typeof setTimeout>;
   private nextSpawnAt = 0;
   private spawnDelayRemaining = 0;
   private isPaused = false;
   private hasSpawned = false;
 
-  constructor(
-    private readonly canvas: HTMLCanvasElement,
-    readonly gameProperties: GameProperties,
-    private readonly collectibleImages: CollectibleImages,
-    private readonly onChange: () => void = () => {},
-  ) {
-    const graphics = canvas.getContext("2d");
-    if (!graphics) throw new Error("No 2D canvas context");
-    this.graphics = graphics;
-  }
+  constructor(private readonly onChange: (event: GameEvent) => void = () => {}) {}
 
   start() {
     this.clearSpawnTimer();
     this.isGameStarted = true;
     this.isPaused = false;
     this.hasSpawned = false;
-    this.sprites = [];
+    this.collectibles = [];
     this.maze.initialize();
     this.maze.generate();
 
@@ -59,7 +55,7 @@ export class Game {
     this.updateCell(player1Properties.position);
     this.updateCell(player2Properties.position);
     this.scheduleSpawn(1000);
-    this.render();
+    this.onChange({ type: "start" });
   }
 
   pause() {
@@ -83,10 +79,16 @@ export class Game {
     const step = steps[movement];
     const next = new Position(current.x + step.x, current.y + step.y);
     if (next.x < 0 || next.x >= this.maze.dimensionX ||
-        next.y < 0 || next.y >= this.maze.dimensionY) return;
+        next.y < 0 || next.y >= this.maze.dimensionY) {
+      this.onChange({ type: "blocked", player: playerNumber, direction: movement });
+      return;
+    }
 
     const crossesWall = this.maze.getCell(current).walls[step.wall];
-    if (crossesWall && player.wallsCanJump === 0) return;
+    if (crossesWall && player.wallsCanJump === 0) {
+      this.onChange({ type: "blocked", player: playerNumber, direction: movement });
+      return;
+    }
 
     if (crossesWall) player.wallsCanJump--;
     player.movement = movement;
@@ -94,35 +96,23 @@ export class Game {
     this.updateCell(current);
     this.updateCell(next);
 
-    const collectible = this.sprites.find((sprite) => sprite.position.equals(next));
+    const collectible = this.collectibles.find((item) => item.position.equals(next));
     if (collectible) {
       player.score++;
       player.wallsCanJump += collectible.wallsJumpPowerup;
-      this.sprites = this.sprites.filter((sprite) => sprite !== collectible);
+      this.collectibles = this.collectibles.filter((item) => item !== collectible);
     }
 
-    this.render();
+    this.onChange({
+      type: "move", player: playerNumber, direction: movement, from: current, to: next,
+      crossedWall: crossesWall, collected: collectible,
+    });
   }
 
   grantWallPasses(playerNumber: PlayerNumber) {
     if (!this.isGameStarted || this.isPaused) return;
     this.getPlayer(playerNumber).wallsCanJump += 10;
-    this.render();
-  }
-
-  render() {
-    if (!this.isGameStarted) return;
-
-    const graphics = this.graphics;
-    graphics.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    graphics.lineWidth = 2.5;
-    graphics.lineCap = "round";
-    graphics.lineJoin = "round";
-    this.maze.draw(graphics, this.gameProperties);
-    graphics.stroke();
-
-    for (const sprite of this.sprites) sprite.draw(graphics);
-    this.onChange();
+    this.onChange({ type: "passes", player: playerNumber });
   }
 
   private getPlayer(playerNumber: PlayerNumber) {
@@ -153,17 +143,17 @@ export class Game {
   }
 
   private addCollectible() {
-    if (this.sprites.length >= MAX_SPRITES) return;
+    if (this.collectibles.length >= MAX_SPRITES) return;
 
     const openCells = this.maze.getCells().filter((cell) =>
-      cell.state === "EMPTY" && !this.sprites.some((sprite) => sprite.position.equals(cell.position)),
+      cell.state === "EMPTY" && !this.collectibles.some((item) => item.position.equals(cell.position)),
     );
     if (openCells.length === 0) return;
 
     const position = openCells[random(openCells.length)].position;
     const kind = this.hasSpawned && random(7) === 6 ? "wheel" : "fruit";
-    this.sprites.push(new Sprite(position, this.collectibleImages, kind));
+    this.collectibles.push(createCollectible(position, kind));
     this.hasSpawned = true;
-    this.render();
+    this.onChange({ type: "spawn" });
   }
 }

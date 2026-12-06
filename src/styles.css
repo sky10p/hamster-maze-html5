@@ -270,6 +270,7 @@ kbd {
 
 .stat strong { font-size: 19px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--muted); font-size: 11px; }
+.stat.has-passes { background: #fae3aa; box-shadow: inset 0 0 0 1px #b27734; }
 
 .board {
   margin-top: 12px;
@@ -280,13 +281,96 @@ kbd {
   box-shadow: 0 8px 18px #79553012;
 }
 
-#canvas {
+#maze-board {
   display: block;
   width: 100%;
   height: auto;
   border: 1px solid #d8c8a9;
   border-radius: 12px;
-  background: radial-gradient(#90794d22 .7px, transparent 1px) 0 0 / 13px 13px, #f1e8d3;
+  background: #f5e8ce;
+}
+
+.maze-floor { fill: url(#maze-paper); }
+.maze-walls {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.maze-wall-shadow { stroke: #8d5f3b; stroke-opacity: .22; stroke-width: 4.35; transform: translateY(1px); }
+.maze-wall-timber { stroke: #66472f; stroke-width: 3.25; }
+.maze-wall-bevel { stroke: #bd8c57; stroke-width: .95; transform: translateY(-.55px); }
+
+.hamster-actor {
+  transition: transform 110ms cubic-bezier(.18, .66, .32, 1);
+}
+.hamster-actor[data-player="2"] {
+  --fur: #f4ede0;
+  --fur-cream: #fff8df;
+  --fur-outline: #665a46;
+  --fur-light: #d3b798;
+}
+.hamster-shadow, .collectible-shadow { fill: #61452f; opacity: .24; }
+.hamster-actor.is-sharing .hamster-body { transform: scale(.79); }
+.hamster-body, .hamster-pose, .collectible-art, .pickup-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.hamster-actor[data-pose="idle"] .hamster-pose {
+  animation: hamster-breath 2.8s ease-in-out infinite;
+}
+.hamster-actor[data-player="2"][data-pose="idle"] .hamster-pose { animation-delay: -1.3s; }
+.hamster-halo {
+  opacity: 0;
+  fill: none;
+  stroke: #935c2e;
+  stroke-width: 1.2;
+  pointer-events: none;
+}
+.hamster-halo circle {
+  fill: #ffd17a;
+  fill-opacity: .33;
+  stroke-dasharray: 4.3 2.1;
+}
+.hamster-halo path { fill: #ffeda5; stroke-width: .7; }
+.hamster-actor.is-charged .hamster-halo { opacity: 1; }
+.collectible-art { animation: fruit-bob 2.4s ease-in-out infinite; }
+.collectible-wheel .collectible-art { animation: wheel-sway 1.5s ease-in-out infinite; }
+.wheel-backlight { fill: #f9cc75; opacity: .64; }
+.maze-effects { pointer-events: none; }
+.pickup-burst { fill: none; stroke: #bc623c; stroke-width: 1.45; stroke-linecap: round; }
+.wheel-pickup .pickup-burst { stroke: #ae6a20; stroke-width: 1.78; }
+.phase-ripple { fill: none; stroke: #ffce63; stroke-width: 2.6; stroke-linecap: round; }
+.pickup-label {
+  paint-order: stroke;
+  stroke: #fff5d5;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  fill: #714219;
+  font-size: 10px;
+  font-weight: 800;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes hamster-breath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: translateY(-.3px) scale(1.018, .976); }
+}
+@keyframes fruit-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.35px); }
+}
+@keyframes wheel-sway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: translateY(-.7px) rotate(7deg); }
 }
 
 .arena-hint {
@@ -341,5 +425,7 @@ dialog p { color: var(--muted); line-height: 1.5; margin: 13px 0 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button { transition: none; }
+  .button, .hamster-actor { transition: none; }
+  .hamster-actor[data-pose="idle"] .hamster-pose,
+  .collectible .collectible-art { animation: none; }
 }

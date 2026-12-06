@@ -1,7 +1,7 @@
 # Hamster Maze HTML5 Game
 
-Hamster Maze is a local two-player game built with TypeScript and the HTML5
-Canvas API. Two hamsters compete to collect fruit in a randomly generated maze.
+Hamster Maze is a local two-player game built with TypeScript and animated SVG.
+Two hamsters compete to collect fruit in a randomly generated maze.
 
 [Watch the before-and-after video](video/hamster-maze-before-after.mp4) or open
 the [editable Remotion project](video/README.md).

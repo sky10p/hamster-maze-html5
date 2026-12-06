@@ -6,10 +6,9 @@ import {
 } from "../utils/cells.utils";
 import { random } from "../utils/random";
 import { Cell } from "./Cell";
-import { GameProperties, IDrawable } from "./models";
 import { Position } from "./Position";
 
-export class Maze implements IDrawable {
+export class Maze {
   dimensionX: number;
   dimensionY: number;
   visitedCells: number;
@@ -25,19 +24,6 @@ export class Maze implements IDrawable {
     this.cells = new Map<string, Cell>();
     this.initialize()
   }
-  public draw(
-    graphics: CanvasRenderingContext2D,
-    gameProperties: GameProperties
-  ) {
-    graphics.strokeStyle = "#4e4934";
-    graphics.beginPath();
-    for (let i = 0; i < this.dimensionX; i++) {
-      for (let j = 0; j < this.dimensionY; j++) {
-        this.getCell(new Position(i, j)).draw(graphics, gameProperties);
-      }
-    }
-  }
-
   private addCell(cell: Cell) {
     this.cells.set(cell.position.hashCode(), cell);
   }

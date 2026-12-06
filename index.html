@@ -82,11 +82,22 @@
         </section>
       </div>
       <div class="board">
-        <canvas id="canvas" width="850" height="450" tabindex="-1" aria-label="Tablero del laberinto" aria-describedby="arena-hint">
-          Tu navegador no admite el tablero del juego.
-        </canvas>
+        <svg id="maze-board" viewBox="0 0 850 450" tabindex="-1" role="img"
+             aria-label="Tablero del laberinto" aria-describedby="arena-hint">
+          <defs>
+            <linearGradient id="maze-paper" x2="0" y2="1">
+              <stop stop-color="#f8efdc"/>
+              <stop offset="1" stop-color="#f0e2c6"/>
+            </linearGradient>
+            <pattern id="maze-grain" width="17" height="15" patternUnits="userSpaceOnUse">
+              <circle cx="3" cy="3" r=".45" fill="#9c784a" opacity=".23"/>
+              <path d="M12 9h1.7" stroke="#ad8b58" stroke-width=".55" stroke-linecap="round" opacity=".24"/>
+            </pattern>
+          </defs>
+        </svg>
       </div>
       <p class="arena-hint" id="arena-hint">Recoge fruta para sumar puntos. Las ruedas especiales dan pases para atravesar paredes interiores.</p>
+      <p class="visually-hidden" id="power-status" role="status"></p>
     </section>
   </main>
 
