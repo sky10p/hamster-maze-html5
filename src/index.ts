@@ -2,7 +2,7 @@ import spriteArt from "./images/maze-sprites.svg?raw";
 import { Game } from "./game/Game";
 import { registerKeyLoggers } from "./game/keyLoggers";
 import { isAiControlled, type GameMode } from "./game/models";
-import { MOBILE_TOUCH_QUERY, registerTouchControls } from "./game/touchControls";
+import { MOBILE_PORTRAIT_QUERY, MOBILE_TOUCH_QUERY, registerTouchControls } from "./game/touchControls";
 import { MazeView } from "./game/view/MazeView";
 
 const intro = document.querySelector<HTMLElement>("#intro")!;
@@ -34,7 +34,7 @@ const introWhiteRole = document.querySelector<HTMLElement>("#intro-white-role")!
 const introWhiteKeys = document.querySelector<HTMLElement>("#intro-white-keys")!;
 const arenaWhiteRole = document.querySelector<HTMLElement>("#arena-white-role")!;
 const enterHint = document.querySelector<HTMLElement>(".enter-hint")!;
-const touchControls = document.querySelector<HTMLElement>("#touch-controls")!;
+const playfield = document.querySelector<HTMLElement>("#playfield")!;
 const spriteLibrary = document.querySelector<SVGSVGElement>("#maze-sprite-library")!;
 const spriteDefinitions = new DOMParser().parseFromString(spriteArt, "image/svg+xml").querySelector("defs")!;
 spriteLibrary.append(spriteDefinitions);
@@ -62,16 +62,18 @@ const game = new Game((event) => {
   passes2.parentElement?.classList.toggle("has-passes", player2Properties.wallsCanJump > 0);
 
   if (event.type === "start" || event.type === "stop") {
+    touchControls.cancel();
     powerStatus.textContent = "";
     portalRefresh.textContent = "";
   }
   if (event.type === "stop") portalCounter.textContent = "";
   if (event.type === "start" || (event.type === "move" && event.collected)) {
-    const remaining = game.pickupsUntilPortalRefresh;
-    portalCounter.textContent = `Cambian al recoger ${remaining} ${remaining === 1 ? "objeto más" : "objetos más"}.`;
+    updatePortalCounter();
   }
   if (event.type === "move" && event.collected) {
-    portalRefresh.textContent = event.portalsChanged ? "Los portales se han renovado." : "";
+    portalRefresh.textContent = event.portalsChanged
+      ? (isMobile ? "¡Nuevos!" : "Los portales se han renovado.")
+      : "";
   }
   if (event.type === "start") {
     selectMode(startMode, game.mode);
@@ -85,10 +87,25 @@ const game = new Game((event) => {
   }
 });
 registerKeyLoggers(game, matchDialog);
-registerTouchControls(game, matchDialog, touchControls, board);
 
 const mobileQuery = window.matchMedia(MOBILE_TOUCH_QUERY);
+const portraitQuery = window.matchMedia(MOBILE_PORTRAIT_QUERY);
 let isMobile = mobileQuery.matches;
+let isMobilePortrait = portraitQuery.matches;
+let pausedForPortrait = false;
+
+const touchControls = registerTouchControls(game, matchDialog, playfield, board, {
+  isBlocked: () => isMobilePortrait,
+  onTargetChange: (target) => view.setTouchTarget(target),
+});
+
+function updatePortalCounter() {
+  if (!game.isGameStarted) return;
+  const remaining = game.pickupsUntilPortalRefresh;
+  portalCounter.textContent = isMobile
+    ? `Faltan ${remaining}`
+    : `Cambian al recoger ${remaining} ${remaining === 1 ? "objeto más" : "objetos más"}.`;
+}
 
 function allowedMode(mode: GameMode): GameMode {
   return isMobile && mode === "two-player" ? "solo" : mode;
@@ -126,13 +143,29 @@ function updateModeLabels(mode: GameMode) {
   introBrownRole.textContent = brownIsAi ? "IA" : "Jugador 1";
   introBrownKeys.hidden = brownIsAi || isMobile;
   introBrownTouch.hidden = brownIsAi || !isMobile;
-  arenaBrownRole.textContent = brownIsAi ? "IA" : (isMobile ? "Cruceta o deslizar" : "Flechas ← ↑ ↓ →");
+  arenaBrownRole.textContent = brownIsAi ? "IA" : (isMobile ? "Toca o desliza" : "Flechas ← ↑ ↓ →");
   introWhiteRole.textContent = whiteIsAi ? whiteAiRole : "Jugador 2";
   introWhiteKeys.hidden = whiteIsAi || isMobile;
   arenaWhiteRole.textContent = whiteIsAi ? whiteAiRole : "Teclas W A S D";
-  const showTouchControls = isMobile && !brownIsAi;
-  touchControls.hidden = !showTouchControls;
-  board.classList.toggle("is-swipeable", showTouchControls);
+  playfield.classList.toggle("is-touch-active", isMobile && !brownIsAi);
+}
+
+function syncOrientationPause() {
+  isMobilePortrait = portraitQuery.matches;
+  if (!game.isGameStarted) {
+    pausedForPortrait = false;
+    return;
+  }
+  if (isMobilePortrait) {
+    touchControls.cancel();
+    if (!pendingAction && !pausedForPortrait) {
+      pausedForPortrait = true;
+      game.pause();
+    }
+  } else if (pausedForPortrait && !pendingAction) {
+    pausedForPortrait = false;
+    game.resume();
+  }
 }
 
 function syncDeviceMode() {
@@ -140,16 +173,20 @@ function syncDeviceMode() {
   syncPickerAvailability(startMode);
   syncPickerAvailability(restartMode);
   updateModeLabels(game.isGameStarted ? game.mode : selectedMode(startMode));
+  updatePortalCounter();
+  syncOrientationPause();
 }
 
 mobileQuery.addEventListener("change", syncDeviceMode);
+portraitQuery.addEventListener("change", syncOrientationPause);
 startMode.addEventListener("change", () => updateModeLabels(selectedMode(startMode)));
 syncDeviceMode();
 
 function start() {
-  if (game.isGameStarted) return;
+  if (game.isGameStarted || isMobilePortrait) return;
   intro.hidden = true;
   arena.hidden = false;
+  pausedForPortrait = false;
   game.start(selectedMode(startMode));
   window.scrollTo(0, 0);
   board.focus({ preventScroll: true });
@@ -186,6 +223,7 @@ function openMatchDialog(action: MatchAction) {
   if (pendingAction || !game.isGameStarted) return;
 
   pendingAction = action;
+  touchControls.cancel();
   const settings = matchActions[action];
   matchDialogTitle.textContent = settings.title;
   matchDialogDescription.textContent = settings.description;
@@ -205,12 +243,18 @@ matchDialog.addEventListener("close", () => {
   if (!action) return;
 
   if (matchDialog.returnValue !== "confirm") {
-    game.resume();
+    if (isMobilePortrait) {
+      pausedForPortrait = true;
+    } else {
+      pausedForPortrait = false;
+      game.resume();
+    }
     matchActions[action].button.focus({ preventScroll: true });
     return;
   }
 
   if (action === "home") {
+    pausedForPortrait = false;
     game.stop();
     arena.hidden = true;
     intro.hidden = false;
@@ -222,6 +266,11 @@ matchDialog.addEventListener("close", () => {
     return;
   }
 
+  pausedForPortrait = false;
   game.start(selectedMode(restartMode));
+  if (isMobilePortrait) {
+    pausedForPortrait = true;
+    game.pause();
+  }
   board.focus({ preventScroll: true });
 });

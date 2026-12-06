@@ -1,16 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Game } from "../Game";
-import type { GameMode, Movement } from "../models";
+import { CELL_SIZE, MARGIN_LEFT, MARGIN_TOP } from "../../constants/constants";
+import { Game } from "../Game";
+import { EMPTY_PORTALS } from "../portals";
+import { Position } from "../Position";
 import {
-  HOLD_INITIAL_DELAY_MS,
-  HOLD_REPEAT_INTERVAL_MS,
-  parseMovement,
+  adjacentDirection,
   registerTouchControls,
+  SWIPE_HOLD_DELAY_MS,
+  SWIPE_HOLD_INTERVAL_MS,
   swipeDirection,
+  svgPointToCell,
+  TAP_STEP_INTERVAL_MS,
 } from "../touchControls";
 
 class FakeTarget {
   private readonly listeners = new Map<string, Set<(event: any) => void>>();
+  setPointerCapture = vi.fn();
 
   addEventListener(type: string, listener: (event: any) => void) {
     const bucket = this.listeners.get(type) ?? new Set();
@@ -25,49 +30,71 @@ class FakeTarget {
   }
 }
 
-class FakeButton {
-  readonly dataset: Record<string, string>;
-  readonly classes = new Set<string>();
-  readonly classList = {
-    add: (name: string) => this.classes.add(name),
-    remove: (name: string) => this.classes.delete(name),
+function cellClientCenter(x: number, y: number) {
+  return {
+    clientX: MARGIN_LEFT + (x + 0.5) * CELL_SIZE,
+    clientY: MARGIN_TOP + (y + 0.5) * CELL_SIZE,
   };
-  setPointerCapture = vi.fn();
+}
 
-  constructor(move?: string) {
-    this.dataset = move ? { move } : {};
-  }
+function createFakeBoard() {
+  return {
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 850, height: 450 }),
+    viewBox: { baseVal: { width: 850, height: 450 } },
+  } as unknown as SVGSVGElement;
+}
 
-  closest(selector: string) {
-    return selector === "button[data-move]" && "move" in this.dataset ? this : null;
+function setupSoloCorridorGame() {
+  const game = new Game();
+  game.start("solo");
+  game.pause();
+  game.maze.initialize();
+  for (let x = 0; x < 5; x++) {
+    game.maze.breakWall(game.maze.getCell(new Position(x, 0)), game.maze.getCell(new Position(x + 1, 0)));
   }
+  game.maze.breakWall(game.maze.getCell(new Position(0, 0)), game.maze.getCell(new Position(0, 1)));
+  game.maze.breakWall(game.maze.getCell(new Position(0, 1)), game.maze.getCell(new Position(1, 1)));
+  game.maze.breakWall(game.maze.getCell(new Position(1, 1)), game.maze.getCell(new Position(2, 1)));
+  // Resume without advancing AI timer during synchronous unit steps.
+  game.resume();
+  const { player1Properties: brown, player2Properties: white } = game.gameProperties;
+  brown.position = new Position(0, 0);
+  white.position = new Position(29, 14);
+  game.collectibles = [{ kind: "fruit", fruit: "apple", position: new Position(28, 14), wallsJumpPowerup: 0 }];
+  // Clear portals for deterministic corridor movement.
+  Object.defineProperty(game, "portals", { value: EMPTY_PORTALS });
+  return game;
 }
 
 describe("touchControls", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    (globalThis as Record<string, unknown>).Element = FakeButton;
     (globalThis as Record<string, unknown>).window = new FakeTarget();
     (globalThis as Record<string, unknown>).document = Object.assign(new FakeTarget(), { hidden: false });
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    delete (globalThis as Record<string, unknown>).Element;
     delete (globalThis as Record<string, unknown>).window;
     delete (globalThis as Record<string, unknown>).document;
   });
 
-  it("parses valid movement directions and rejects unknown values", () => {
-    expect(parseMovement("TOP")).toBe("TOP");
-    expect(parseMovement("RIGHT")).toBe("RIGHT");
-    expect(parseMovement("BOTTOM")).toBe("BOTTOM");
-    expect(parseMovement("LEFT")).toBe("LEFT");
-    expect(parseMovement("UP")).toBeUndefined();
-    expect(parseMovement(undefined)).toBeUndefined();
+  it("maps SVG coordinates to maze cells with slight edge tolerance", () => {
+    expect(svgPointToCell(MARGIN_LEFT + 1, MARGIN_TOP + 1, 30, 15)).toEqual(new Position(0, 0));
+    expect(svgPointToCell(MARGIN_LEFT - 5, MARGIN_TOP - 5, 30, 15)).toEqual(new Position(0, 0));
+    expect(svgPointToCell(MARGIN_LEFT + 29 * CELL_SIZE + 10, MARGIN_TOP + 14 * CELL_SIZE + 10, 30, 15))
+      .toEqual(new Position(29, 14));
+    expect(svgPointToCell(0, 0, 30, 15)).toBeUndefined();
+    expect(svgPointToCell(850, 450, 30, 15)).toBeUndefined();
   });
 
-  it("detects swipe directions past threshold on the dominant axis", () => {
+  it("detects adjacent cell directions and swipe directions past threshold", () => {
+    expect(adjacentDirection(new Position(2, 2), new Position(3, 2))).toBe("RIGHT");
+    expect(adjacentDirection(new Position(2, 2), new Position(1, 2))).toBe("LEFT");
+    expect(adjacentDirection(new Position(2, 2), new Position(2, 3))).toBe("BOTTOM");
+    expect(adjacentDirection(new Position(2, 2), new Position(2, 1))).toBe("TOP");
+    expect(adjacentDirection(new Position(2, 2), new Position(3, 3))).toBeUndefined();
+
     expect(swipeDirection(10, 10)).toBeUndefined();
     expect(swipeDirection(24, 0)).toBe("RIGHT");
     expect(swipeDirection(-30, 8)).toBe("LEFT");
@@ -75,81 +102,93 @@ describe("touchControls", () => {
     expect(swipeDirection(-5, -25)).toBe("TOP");
   });
 
-  it("moves immediately on D-pad press, repeats while held, and stops on release or dialog", () => {
-    const moves: [1 | 2, Movement][] = [];
-    const game = {
-      isGameStarted: true,
-      mode: "solo" as GameMode,
-      move: vi.fn((player: 1 | 2, direction: Movement) => moves.push([player, direction])),
-    } as unknown as Game;
+  it("walks along the shortest path when tapping a distant cell and clears target on arrival", () => {
+    const game = setupSoloCorridorGame();
     const dialog = { open: false } as HTMLDialogElement;
-    const pad = new FakeTarget();
-    const board = new FakeTarget();
+    const surface = new FakeTarget();
+    const board = createFakeBoard();
+    const targets: (Position | undefined)[] = [];
 
-    registerTouchControls(game, dialog, pad as unknown as HTMLElement, board as unknown as SVGSVGElement);
+    registerTouchControls(game, dialog, surface as unknown as HTMLElement, board, {
+      onTargetChange: (target) => targets.push(target),
+    });
 
-    const rightButton = new FakeButton("RIGHT");
-    pad.dispatch("pointerdown", { target: rightButton, pointerId: 1 });
-    expect(moves).toEqual([[1, "RIGHT"]]);
-    expect(rightButton.classes.has("is-pressed")).toBe(true);
+    const tap = cellClientCenter(3, 0);
+    surface.dispatch("pointerdown", { pointerType: "touch", pointerId: 1, ...tap });
+    surface.dispatch("pointerup", { pointerType: "touch", pointerId: 1, ...tap });
 
-    vi.advanceTimersByTime(HOLD_INITIAL_DELAY_MS - 1);
-    expect(moves).toHaveLength(1);
-    vi.advanceTimersByTime(1);
-    expect(moves).toHaveLength(2);
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(1, 0));
+    expect(targets).toEqual([new Position(3, 0)]);
 
-    vi.advanceTimersByTime(HOLD_REPEAT_INTERVAL_MS * 2);
-    expect(moves).toHaveLength(4);
+    vi.advanceTimersByTime(TAP_STEP_INTERVAL_MS);
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(2, 0));
 
-    pad.dispatch("pointerup", { pointerId: 1 });
-    expect(rightButton.classes.has("is-pressed")).toBe(false);
-    vi.advanceTimersByTime(HOLD_REPEAT_INTERVAL_MS * 3);
-    expect(moves).toHaveLength(4);
-
-    // Stops repeating if a dialog opens mid-hold.
-    pad.dispatch("pointerdown", { target: rightButton, pointerId: 2 });
-    expect(moves).toHaveLength(5);
-    dialog.open = true;
-    vi.advanceTimersByTime(HOLD_INITIAL_DELAY_MS + HOLD_REPEAT_INTERVAL_MS);
-    expect(moves).toHaveLength(5);
-    expect(rightButton.classes.has("is-pressed")).toBe(false);
-
-    // Ignores touch input in AI vs AI mode.
-    dialog.open = false;
-    (game as { mode: GameMode }).mode = "ai-vs-ai";
-    pad.dispatch("pointerdown", { target: rightButton, pointerId: 3 });
-    expect(moves).toHaveLength(5);
+    vi.advanceTimersByTime(TAP_STEP_INTERVAL_MS);
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(3, 0));
+    expect(targets).toEqual([new Position(3, 0), undefined]);
   });
 
-  it("supports continuous touch swipes on the board and ignores mouse drags", () => {
-    const moves: Movement[] = [];
-    const game = {
-      isGameStarted: true,
-      mode: "solo" as GameMode,
-      move: vi.fn((_player: 1 | 2, direction: Movement) => moves.push(direction)),
-    } as unknown as Game;
+  it("crosses an adjacent wall directly on tap when holding a pass", () => {
+    const game = setupSoloCorridorGame();
+    game.gameProperties.player1Properties.position = new Position(1, 0);
+    game.gameProperties.player1Properties.wallsCanJump = 1;
     const dialog = { open: false } as HTMLDialogElement;
-    const pad = new FakeTarget();
-    const board = new FakeTarget();
+    const surface = new FakeTarget();
+    const board = createFakeBoard();
 
-    registerTouchControls(game, dialog, pad as unknown as HTMLElement, board as unknown as SVGSVGElement);
+    registerTouchControls(game, dialog, surface as unknown as HTMLElement, board);
 
-    // Mouse drag should be ignored.
-    board.dispatch("pointerdown", { pointerType: "mouse", pointerId: 1, clientX: 0, clientY: 0 });
-    board.dispatch("pointermove", { pointerType: "mouse", pointerId: 1, clientX: 50, clientY: 0 });
-    expect(moves).toEqual([]);
+    // (1,0) -> (1,1) has a wall between them; tapping (1,1) spends the pass directly.
+    const tap = cellClientCenter(1, 1);
+    surface.dispatch("pointerdown", { pointerType: "touch", pointerId: 1, ...tap });
+    surface.dispatch("pointerup", { pointerType: "touch", pointerId: 1, ...tap });
 
-    // Continuous touch drag: right, then turn down without lifting.
-    board.dispatch("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 100, clientY: 100 });
-    board.dispatch("pointermove", { pointerType: "touch", pointerId: 2, clientX: 112, clientY: 100 });
-    expect(moves).toEqual([]);
-    board.dispatch("pointermove", { pointerType: "touch", pointerId: 2, clientX: 130, clientY: 102 });
-    expect(moves).toEqual(["RIGHT"]);
-    board.dispatch("pointermove", { pointerType: "touch", pointerId: 2, clientX: 132, clientY: 132 });
-    expect(moves).toEqual(["RIGHT", "BOTTOM"]);
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(1, 1));
+    expect(game.gameProperties.player1Properties.wallsCanJump).toBe(0);
+  });
 
-    board.dispatch("pointerup", { pointerType: "touch", pointerId: 2 });
-    board.dispatch("pointermove", { pointerType: "touch", pointerId: 2, clientX: 100, clientY: 132 });
-    expect(moves).toEqual(["RIGHT", "BOTTOM"]);
+  it("supports swipe-and-hold gliding, cancels active tap-to-go on swipe, and respects portrait block", () => {
+    const game = setupSoloCorridorGame();
+    const dialog = { open: false } as HTMLDialogElement;
+    const surface = new FakeTarget();
+    const board = createFakeBoard();
+    let blocked = false;
+    const onTargetChange = vi.fn();
+
+    registerTouchControls(game, dialog, surface as unknown as HTMLElement, board, {
+      isBlocked: () => blocked,
+      onTargetChange,
+    });
+
+    // Start a tap-to-go toward (4,0), then override it by swiping down.
+    const tap = cellClientCenter(4, 0);
+    surface.dispatch("pointerdown", { pointerType: "touch", pointerId: 1, ...tap });
+    surface.dispatch("pointerup", { pointerType: "touch", pointerId: 1, ...tap });
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(1, 0));
+
+    // Swipe left back to (0,0), then hold to try gliding, then turn down to (0,1).
+    surface.dispatch("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200, clientY: 100 });
+    surface.dispatch("pointermove", { pointerType: "touch", pointerId: 2, clientX: 170, clientY: 100 });
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(0, 0));
+    expect(onTargetChange).toHaveBeenLastCalledWith(undefined);
+
+    // Swipe right and hold to glide multiple cells.
+    surface.dispatch("pointermove", { pointerType: "touch", pointerId: 2, clientX: 200, clientY: 100 });
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(1, 0));
+    vi.advanceTimersByTime(SWIPE_HOLD_DELAY_MS);
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(2, 0));
+    vi.advanceTimersByTime(SWIPE_HOLD_INTERVAL_MS);
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(3, 0));
+
+    surface.dispatch("pointerup", { pointerType: "touch", pointerId: 2, clientX: 200, clientY: 100 });
+    vi.advanceTimersByTime(SWIPE_HOLD_INTERVAL_MS * 2);
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(3, 0));
+
+    // Portrait block prevents any movement.
+    blocked = true;
+    const tapRight = cellClientCenter(4, 0);
+    surface.dispatch("pointerdown", { pointerType: "touch", pointerId: 3, ...tapRight });
+    surface.dispatch("pointerup", { pointerType: "touch", pointerId: 3, ...tapRight });
+    expect(game.gameProperties.player1Properties.position).toEqual(new Position(3, 0));
   });
 });

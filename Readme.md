@@ -25,12 +25,14 @@ both count toward the refresh.
 | Mode | Brown hamster | White hamster |
 | --- | --- | --- |
 | 0 players | AI | AI |
-| 1 player | Arrow keys (or touch D-pad / swipe on mobile) | AI |
+| 1 player | Arrow keys (or tap / swipe on mobile) | AI |
 | 2 players | Arrow keys *(desktop only)* | W, A, S, D *(desktop only)* |
 
-On mobile touch devices, **1 jugador** (with an on-screen D-pad and swipe
-gestures on the maze) and **0 jugadores** (AI vs. AI) are available, while
-**2 jugadores** is shown disabled as desktop-only.
+On mobile touch devices, the game requires landscape orientation (automatically
+pausing if rotated to portrait), keeps **1 jugador** and **0 jugadores** (AI vs.
+AI) available while showing **2 jugadores** disabled as desktop-only, and lets
+you move directly by tapping cells in the maze or swiping (and holding to glide)
+without on-screen arrow buttons.
 
 AI hamsters use the current portals and their available wall passes to find
 shortcuts to collectibles. They earn passes by collecting wheels and favor a

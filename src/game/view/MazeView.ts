@@ -85,6 +85,7 @@ export class MazeView {
   private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private readonly walls = svg("g", { class: "maze-walls" });
   private readonly portals = svg("g", { class: "maze-portals", "aria-hidden": "true" });
+  private readonly targetLayer = svg("g", { class: "maze-touch-target", "aria-hidden": "true" });
   private readonly items = svg("g");
   private readonly players = svg("g");
   private readonly effects = svg("g", { class: "maze-effects" });
@@ -95,7 +96,7 @@ export class MazeView {
     board.append(
       svg("rect", { class: "maze-floor", width: "100%", height: "100%", rx: 11 }),
       svg("rect", { fill: "url(#maze-grain)", width: "100%", height: "100%", rx: 11 }),
-      this.walls, this.portals, this.items, this.players, this.effects,
+      this.walls, this.portals, this.targetLayer, this.items, this.players, this.effects,
     );
     this.reduceMotion.addEventListener("change", () => {
       if (this.reduceMotion.matches) this.clearMotion();
@@ -128,6 +129,18 @@ export class MazeView {
     }
   }
 
+  setTouchTarget(position?: Position) {
+    this.targetLayer.replaceChildren();
+    if (!position) return;
+    const { x, y } = cellCenter(position);
+    const marker = svg("g", { class: "touch-target-marker", transform: `translate(${x} ${y})` });
+    marker.append(
+      svg("circle", { class: "touch-target-ring", r: 9.5 }),
+      svg("circle", { class: "touch-target-dot", r: 2.6 }),
+    );
+    this.targetLayer.append(marker);
+  }
+
   private clearBoard() {
     this.clearMotion();
     this.items.replaceChildren();
@@ -135,6 +148,7 @@ export class MazeView {
     this.players.replaceChildren();
     this.walls.replaceChildren();
     this.portals.replaceChildren();
+    this.targetLayer.replaceChildren();
   }
 
   private reset(game: Game) {

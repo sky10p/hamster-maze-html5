@@ -64,7 +64,7 @@
             <div class="key-group" id="intro-brown-keys" aria-label="Flechas del teclado">
               <kbd aria-hidden="true">←</kbd><kbd aria-hidden="true">↑</kbd><kbd aria-hidden="true">↓</kbd><kbd aria-hidden="true">→</kbd>
             </div>
-            <span class="touch-badge" id="intro-brown-touch" hidden>Cruceta · Deslizar</span>
+            <span class="touch-badge" id="intro-brown-touch" hidden>Toca o desliza</span>
           </article>
           <article class="player-card white">
             <div class="player-avatar hamster-white">
@@ -120,7 +120,7 @@
         <span id="portal-counter"></span>
         <span id="portal-refresh" role="status"></span>
       </p>
-      <div class="playfield">
+      <div class="playfield" id="playfield">
         <div class="board">
           <svg id="maze-board" viewBox="0 0 850 450" tabindex="-1" role="img"
                aria-label="Tablero del laberinto" aria-describedby="arena-hint portal-counter">
@@ -135,24 +135,6 @@
               </pattern>
             </defs>
           </svg>
-        </div>
-        <div id="touch-controls" class="touch-controls" role="group" aria-label="Controles táctiles del hámster marrón" hidden>
-          <div class="dpad">
-            <button type="button" class="dpad-button dpad-up" data-move="TOP" aria-label="Mover arriba">
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 6.5 5.5 14.5h13Z"/></svg>
-            </button>
-            <button type="button" class="dpad-button dpad-left" data-move="LEFT" aria-label="Mover a la izquierda">
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.5 12 14.5 5.5v13Z"/></svg>
-            </button>
-            <span class="dpad-center" aria-hidden="true"></span>
-            <button type="button" class="dpad-button dpad-right" data-move="RIGHT" aria-label="Mover a la derecha">
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.5 12 9.5 5.5v13Z"/></svg>
-            </button>
-            <button type="button" class="dpad-button dpad-down" data-move="BOTTOM" aria-label="Mover abajo">
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 17.5 5.5 9.5h13Z"/></svg>
-            </button>
-          </div>
-          <p class="touch-hint">Mantén pulsado o desliza sobre el laberinto</p>
         </div>
       </div>
       <p class="arena-hint" id="arena-hint">Las ruedas dan pases para atravesar paredes interiores. Entra por un portal numerado y sal por su pareja sin gastar pases.</p>
@@ -187,6 +169,18 @@
       </div>
     </form>
   </dialog>
+
+  <div id="rotate-overlay" class="rotate-overlay" role="status" aria-live="polite">
+    <div class="rotate-card">
+      <svg class="rotate-icon" width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="20" y="10" width="24" height="44" rx="5"/>
+        <circle cx="32" cy="46" r="1.8" fill="currentColor" stroke="none"/>
+        <path d="M51 20a19 19 0 0 1 2 18m0 0-5-2m5 2 2-5"/>
+      </svg>
+      <h2>Gira tu dispositivo</h2>
+      <p>En móvil, Hamster Maze se juega en horizontal para ver bien todo el laberinto y moverte cómodamente tocando o deslizando.</p>
+    </div>
+  </div>
 
   <script type="module" src="/src/index.ts"></script>
 </body>
